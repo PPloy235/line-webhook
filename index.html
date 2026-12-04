@@ -12,8 +12,7 @@
     // ================= การตั้งค่า =================
     const LIFF_ID = '2012983673-5YSvGEaY';
 
-    // ฟอร์มทั้งหมด: key ต้องตรงกับค่า ?form= ใน Rich Menu
-    // entry = รหัสช่อง LINE User ID ของฟอร์มนั้น
+    // key ต้องตรงกับค่า ?form= ใน Rich Menu
     const FORMS = {
       room: {
         name: 'ลงทะเบียนที่พัก',
@@ -29,6 +28,10 @@
 
     // ================= ทำงาน =================
     const msg = document.getElementById('msg');
+    const params = new URLSearchParams(window.location.search);
+
+    // ถ้า LIFF พากลับมาโดยไม่มี ?form= ให้ใช้ค่าที่เก็บไว้ก่อนล็อกอิน
+    let formKey = params.get('form') || sessionStorage.getItem('pendingForm');
 
     function showError(text) {
       msg.textContent = text;
@@ -38,7 +41,6 @@
       return value.indexOf('ใส่') !== -1;
     }
 
-    const formKey = new URLSearchParams(window.location.search).get('form');
     const form = FORMS[formKey];
 
     if (!form) {
@@ -46,16 +48,20 @@
     } else if (isPlaceholder(form.url) || isPlaceholder(form.entry)) {
       showError('ฟอร์มนี้ยังไม่พร้อมใช้งาน');
     } else {
+      sessionStorage.setItem('pendingForm', formKey);
+
       liff.init({ liffId: LIFF_ID })
         .then(() => {
           if (!liff.isLoggedIn()) {
-            liff.login();
+            // กลับมาที่หน้านี้พร้อม query เดิม
+            liff.login({ redirectUri: window.location.href });
             return null;
           }
           return liff.getProfile();
         })
         .then(profile => {
           if (!profile) return;
+          sessionStorage.removeItem('pendingForm');
           msg.textContent = 'กำลังเปิด' + form.name + '...';
           const url = form.url + '?usp=pp_url&' + form.entry + '=' +
             encodeURIComponent(profile.userId);
