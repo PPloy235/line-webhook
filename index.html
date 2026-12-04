@@ -28,10 +28,6 @@
 
     // ================= ทำงาน =================
     const msg = document.getElementById('msg');
-    const params = new URLSearchParams(window.location.search);
-
-    // ถ้า LIFF พากลับมาโดยไม่มี ?form= ให้ใช้ค่าที่เก็บไว้ก่อนล็อกอิน
-    let formKey = params.get('form') || sessionStorage.getItem('pendingForm');
 
     function showError(text) {
       msg.textContent = text;
@@ -41,6 +37,20 @@
       return value.indexOf('ใส่') !== -1;
     }
 
+    // อ่านค่า form จากทั้ง ?form= และจาก liff.state (กรณี LIFF ส่งกลับมาหลังล็อกอิน)
+    function getFormKey() {
+      const direct = new URLSearchParams(window.location.search).get('form');
+      if (direct) return direct;
+
+      const state = new URLSearchParams(window.location.search).get('liff.state');
+      if (state) {
+        const inner = new URLSearchParams(decodeURIComponent(state).replace(/^\?/, ''));
+        if (inner.get('form')) return inner.get('form');
+      }
+      return sessionStorage.getItem('pendingForm');
+    }
+
+    const formKey = getFormKey();
     const form = FORMS[formKey];
 
     if (!form) {
@@ -53,8 +63,7 @@
       liff.init({ liffId: LIFF_ID })
         .then(() => {
           if (!liff.isLoggedIn()) {
-            // กลับมาที่หน้านี้พร้อม query เดิม
-            liff.login({ redirectUri: window.location.href });
+            liff.login();
             return null;
           }
           return liff.getProfile();
